@@ -1376,14 +1376,15 @@ body #gameApp.fit-portrait #board{height:clamp(530px,calc(100dvh - 60px),760px)!
 <div id="roomSetup" class="lobby-screen hidden">
   <div class="lobby-shell small">
     <button class="backbtn" id="setupBack">← 로비</button>
-    <div class="lobby-brand compact"><h1>방 만들기</h1><p>게임에 참여할 인원을 선택하세요</p></div>
+    <div class="lobby-brand compact"><h1>방 만들기</h1><p>친구와 하려면 비공개방을 선택하고 인원수를 누르세요.</p></div>
+    <div class="room-options">      <label>방 공개 <select id="setPublic"><option value="false" selected>비공개방</option><option value="true">공개방</option></select></label></div>
     <div class="count-grid">
       <button class="count-btn" data-count="2"><b>2인</b><span>1 : 1</span></button>
       <button class="count-btn" data-count="3"><b>3인</b><span>3명 대전</span></button>
       <button class="count-btn" data-count="4"><b>4인</b><span>4명 대전</span></button>
     </div>
     <p style="color:#abc7d6;font-size:13px;line-height:1.5">설정을 고른 뒤 인원수를 누르세요. 전체 턴을 모두 쓰면 현금과 부동산을 합산해 순위를 정합니다. 더블은 추가 턴을 차감하지 않습니다.</p><div class="room-options">
-      <label>방 공개 <select id="setPublic"><option value="true">공개방</option><option value="false">비공개방</option></select></label>
+
       <label>초기 자금 <input id="setMoney" type="number" min="100000" step="10000" value="2200000"></label>
       <label>자동플레이 <select id="setAuto"><option value="false" selected>사용 불가</option><option value="true">허용</option></select></label>
       <label>배속 <select id="setSpeed"><option value="false" selected>1배속 고정</option><option value="true">허용</option></select></label>
@@ -1398,7 +1399,7 @@ body #gameApp.fit-portrait #board{height:clamp(530px,calc(100dvh - 60px),760px)!
   <button class="backbtn" id="teamSetupBack">← 로비</button>
   <div class="lobby-brand compact"><h1>⚔️ 2 : 2 팀전</h1><p>4명이 두 팀으로 나뉘어 대결합니다</p></div>
   <p style="color:#abc7d6;font-size:13px;line-height:1.5">설정을 고른 뒤 팀전 방을 만드세요. 전체 턴을 모두 쓰면 팀별 총자산으로 승부를 정합니다. 더블은 추가 턴을 차감하지 않습니다.</p><div class="room-options">
-   <label>방 공개 <select id="teamPublic"><option value="true">공개방</option><option value="false">비공개방</option></select></label>
+   <label>방 공개 <select id="teamPublic"><option value="false" selected>비공개방</option><option value="true">공개방</option></select></label>
    <label>초기 자금 <input id="teamMoney" type="number" min="100000" step="10000" value="2200000"></label>
    <label>턴 제한 <select id="teamTurnLimit"><option value="60" selected>60턴 · 추천</option><option value="30">30턴</option><option value="50">50턴</option><option value="100">100턴</option><option value="0">제한 없음</option></select></label>
   </div>
@@ -3522,8 +3523,8 @@ async function createOnlineRoom(maxPlayers){
  for(let n=0;n<12;n++){
    code=makeRoomCode(); snap=await rtdb.ref('rooms/'+code).once('value');
    if(!snap.exists())break;
+   if(n===11) throw new Error('새 방 코드를 발급하지 못했어요. 다시 시도해 주세요.');
  }
- onlineRoomCode=code;
  await rtdb.ref('rooms/'+code).set({
    host:onlinePlayerId,maxPlayers:Number(maxPlayers)||4,teamMode:false,status:'waiting',
    public:!!gameSettings.isPublic,settings:gameSettings,
@@ -3531,6 +3532,7 @@ async function createOnlineRoom(maxPlayers){
    players:{[onlinePlayerId]:{name:myNick()||onlineName(),uid:stableUid(),online:true,ready:false,joinedAt:firebase.database.ServerValue.TIMESTAMP}}
  });
 
+ onlineRoomCode=code;
  localStorage.setItem('wtOnlineRoom',code);localStorage.setItem('wtOnlineRole','host');
  watchOnlineRoom(code);watchChat(code);
  return code;
@@ -4031,7 +4033,7 @@ window.addEventListener('load',()=>{
     keyBoost:Number(document.getElementById('setKey')?.value)||1,
     turnLimit:Number(document.getElementById('setTurnLimit')?.value ?? 0),
     isPublic:document.getElementById('setPublic')?.value==='true'
-   }},{capture:true,once:true});
+   }},{capture:true});
    btn.addEventListener('click',async e=>{
      e.stopImmediatePropagation();
      const count=+(btn.dataset.count||btn.dataset.players||btn.textContent.match(/[234]/)?.[0]||4);
@@ -4040,7 +4042,7 @@ window.addEventListener('load',()=>{
        const code=await createOnlineRoom(count);
        screen('waitingRoom');
        const c=document.getElementById('roomCode');if(c)c.textContent=code;
-     }catch(err){alert('방 생성 실패: '+err.message)}
+     }catch(err){alert(/permission.denied/i.test(err.message) ? (gameSettings.isPublic?'공개방 생성이 거부됐어요. 비공개방을 선택하고 인원수를 다시 눌러 주세요.':'비공개방 생성이 거부됐어요. Firebase global 프로젝트의 /rooms/$code 규칙 게시 여부와 만료 시각을 확인하세요.') : '방 생성 실패: '+err.message)}
    },true);
  });
  const join=document.getElementById('joinSubmit');
